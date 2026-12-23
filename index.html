@@ -106,7 +106,6 @@ $("mk").onclick=()=>{const n=Math.max(4,Math.min(80,+$("n").value||20)),w=Math.r
  const a=["buyer",...Array(w).fill("need"),...Array(n-w-1).fill("curious")];
  for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
  $("slips").textContent="";a.forEach(t=>box("slip","SOKO slip",GAME.slips[t],$("slips")))};
-onbeforeunload=e=>e.preventDefault();
 tick();teams();
 </script>
 </body>
