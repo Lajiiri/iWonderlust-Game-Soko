@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOKO: the hackathon market game | iWonderlust Africa</title>
+<meta name="description" content="A game that helps hackathon teams improve UI/UX and SEO/GEO by testing their real project on real people. By iWonderlust Africa.">
+<meta property="og:title" content="SOKO: the hackathon market game">
+<meta property="og:description" content="Test, fix and retest your project in 30 minutes.">
+<style>
+:root{--bg:#1b1046;--panel:#2b1d6e;--ink:#fff6e8;--line:#5a49ad;--hi:#ffc93c}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:clamp(2rem,7vw,3.2rem);line-height:1.05;margin:8px 0}h2{margin:32px 0 8px}h3{margin:0 0 6px}
+button,select,input,textarea{font:inherit;border-radius:10px;padding:.5em .8em;border:2px solid var(--line)}
+input,textarea{width:100%}
+button{background:var(--hi);color:var(--bg);border-color:var(--hi);font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--ink)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.box{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.clock{font-size:3.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+.slot{height:16px;border:2px dashed var(--line);border-radius:5px;margin-top:4px}.full{background:var(--hi);border-style:solid}
+.slip{border:2px dashed var(--hi);border-radius:12px;padding:12px;break-inside:avoid}
+@media print{body{background:#fff;color:#000}body>:not(#slips){display:none}}
+</style>
+</head>
+<body>
+<h1>SOKO, the market game</h1>
+<p id="intro"></p>
+<ol id="steps"></ol>
+
+<h2>This turn</h2>
+<div class="box">
+ <label>Team’s project and who it is for<textarea id="opp" rows="2"></textarea></label>
+ <div class="row"><select id="team" aria-label="Team pitching"></select><button id="draw">Draw cards</button></div>
+ <div class="grid row" id="cards"></div>
+ <div class="row"><span class="clock" id="clock"></span><button id="go">Start clock</button><button id="rs">Reset</button><span id="phase" role="status"></span></div>
+</div>
+
+<h2>Scores and towers</h2>
+<p>Tick a block only when a new tester proves it. Three cracks and the tower falls.</p>
+<div class="grid" id="teams"></div>
+
+<h2>Fix list</h2>
+<div class="box">
+ <div class="grid">
+  <label>Before<textarea id="before" rows="3"></textarea></label>
+  <label>After<textarea id="after" rows="3"></textarea></label>
+  <label>Still to do, and who owns it<textarea id="next" rows="3"></textarea></label>
+ </div>
+ <div class="row"><button id="save">Download this team’s fix list</button></div>
+</div>
+
+<h2>Audience slips</h2>
+<div class="row"><input id="n" type="number" min="4" max="80" value="20" style="width:6em" aria-label="People in the audience"><button id="mk">Make slips</button><button onclick="print()">Print slips</button></div>
+<div class="grid row" id="slips"></div>
+<p>© 2026 iWonderlust Africa</p>
+
+<script>
+/* ===== REWRITE THE GAME HERE. Keep the quotes and commas. ===== */
+const GAME={
+intro:"Four teams. Real testers. Fix your project and prove it is better.",
+steps:["Baseline: a tester looks for 5 seconds, then says what the product does and who it is for.",
+"Search the question your user would ask, in a search engine and an AI assistant. Note whether you show up.",
+"Draw one UI/UX card and one SEO/GEO card. Fix for 15 minutes.",
+"Retest with a new tester. The market pays for visible improvement.",
+"Write down what changed and what is next."],
+teams:["The Automator","Ground Force","The Connector","The Data Guru"],
+ux:["A stranger completes the main task without help.","It works one-handed on a small phone.","Text is readable and contrast is strong.","Every error says how to recover.","Each screen has one clear main button."],
+seo:["The title and description say what it is and for whom.","The page answers the user’s top 3 questions in plain words.","Every claim has a number and a source.","Headings are in order and key content is real text.","The name and description match everywhere."],
+blocks:["Clear message","Task completed","Works on mobile","Accessible","Findable","Citable"],
+phases:[[5,"Baseline"],[2,"Draw cards"],[15,"Fix"],[5,"Retest"],[3,"Write the fix list"]],
+slips:{buyer:"You are the ready buyer. You have this problem and money to solve it. Do not announce it.",
+need:"You have a need you have not noticed. Say “I need that” only if a team makes you see it.",
+curious:"You are curious but not buying. Ask for proof."}
+};
+/* ===== Game engine below ===== */
+const $=id=>document.getElementById(id),pick=a=>a[Math.random()*a.length|0];
+const T=GAME.teams.map(()=>({sh:2000,b:GAME.blocks.map(()=>false),c:0}));
+let drawn=["",""],iv=null,used=0;
+const total=GAME.phases.reduce((s,p)=>s+p[0]*60,0);
+$("intro").textContent=GAME.intro;
+GAME.steps.forEach(s=>$("steps").appendChild(document.createElement("li")).textContent=s);
+GAME.teams.forEach((t,i)=>$("team").add(new Option(t,i)));
+function box(cls,title,text,parent){const d=document.createElement("div");d.className=cls;d.appendChild(document.createElement("h3")).textContent=title;d.appendChild(document.createElement("div")).textContent=text;parent.appendChild(d);return d}
+$("draw").onclick=()=>{drawn=[pick(GAME.ux),pick(GAME.seo)];$("cards").textContent="";box("box","UI/UX card",drawn[0],$("cards"));box("box","SEO/GEO card",drawn[1],$("cards"))};
+function tick(){let left=total-used,e=used,name="Time. Market, pay up.";
+ for(const [m,n] of GAME.phases){if(e<m*60){name=n;break}e-=m*60}
+ $("clock").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");$("phase").textContent=name}
+function stop(){clearInterval(iv);iv=null;$("go").textContent="Start clock"}
+$("go").onclick=()=>{if(iv)return stop();let last=Date.now()-used*1000;$("go").textContent="Pause";
+ iv=setInterval(()=>{used=Math.min(total,Math.floor((Date.now()-last)/1000));tick();if(used>=total)stop()},250)};
+$("rs").onclick=()=>{stop();used=0;tick()};
+function teams(){$("teams").textContent="";T.forEach((t,i)=>{
+ const d=box("box",GAME.teams[i],t.c>=3?"Tower fallen":"Cracks: "+t.c+" of 3",$("teams"));
+ GAME.blocks.forEach((b,k)=>{const l=d.appendChild(document.createElement("label"));l.style.display="block";
+  const c=l.appendChild(document.createElement("input"));c.type="checkbox";c.checked=t.b[k];c.style.width="auto";c.onchange=()=>{t.b[k]=c.checked;teams()};l.append(" "+b)});
+ t.b.forEach((_,k)=>d.appendChild(document.createElement("div")).className="slot"+(k>=6-t.b.filter(Boolean).length?" full":""));
+ const r=d.appendChild(document.createElement("div"));r.className="row";r.append(t.sh+" shillings");
+ [["+500",()=>t.sh+=500],["−500",()=>t.sh=Math.max(0,t.sh-500)],["Add crack",()=>t.c=Math.min(3,t.c+1)],["Undo crack",()=>t.c=Math.max(0,t.c-1)]].forEach(([n,f])=>{const b=r.appendChild(document.createElement("button"));b.textContent=n;b.onclick=()=>{f();teams()}})})}
+$("save").onclick=()=>{const i=+$("team").value;
+ const txt=["SOKO fix list: "+GAME.teams[i],"Project: "+$("opp").value,"UI/UX card: "+drawn[0],"SEO/GEO card: "+drawn[1],"Proved: "+(GAME.blocks.filter((_,k)=>T[i].b[k]).join(", ")||"none yet"),"Before: "+$("before").value,"After: "+$("after").value,"Still to do: "+$("next").value].join("\n\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));a.download="soko-fix-list.txt";a.click()};
+$("mk").onclick=()=>{const n=Math.max(4,Math.min(80,+$("n").value||20)),w=Math.round(n/4);
+ const a=["buyer",...Array(w).fill("need"),...Array(n-w-1).fill("curious")];
+ for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
+ $("slips").textContent="";a.forEach(t=>box("slip","SOKO slip",GAME.slips[t],$("slips")))};
+onbeforeunload=e=>e.preventDefault();
+tick();teams();
+</script>
+</body>
+</html>
